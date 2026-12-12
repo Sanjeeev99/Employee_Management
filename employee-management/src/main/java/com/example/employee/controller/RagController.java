@@ -1,6 +1,6 @@
 package com.example.employee.controller;
 
-import com.example.employee.service.DocumentEmbeddingService;
+//import com.example.employee.service.DocumentEmbeddingService;
 import com.example.employee.service.PdfIngestionService;
 import com.example.employee.service.RagService;
 import org.springframework.http.ResponseEntity;
@@ -19,15 +19,14 @@ import java.util.Map;
 public class RagController {
 
     private final RagService ragService;
-    private final DocumentEmbeddingService documentEmbeddingService;
+ //   private final DocumentEmbeddingService documentEmbeddingService;
     private final PdfIngestionService pdfIngestionService;
 
     public RagController(
             RagService ragService,
-            DocumentEmbeddingService documentEmbeddingService,
             PdfIngestionService pdfIngestionService) {
         this.ragService = ragService;
-        this.documentEmbeddingService = documentEmbeddingService;
+ //       this.documentEmbeddingService = documentEmbeddingService;
         this.pdfIngestionService = pdfIngestionService;
     }
 
@@ -41,24 +40,27 @@ public class RagController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "category", defaultValue = "COMPANY_POLICY") String category) {
 
-        Map<String, Object> response = new HashMap<>();
+    //    Map<String, Object> response = new HashMap<>();
 
         if (file == null || file.isEmpty() || file.getOriginalFilename() == null
                 || !file.getOriginalFilename().toLowerCase().endsWith(".pdf")) {
-            response.put("error", "Please upload a valid company policy PDF file.");
-            return ResponseEntity.badRequest().body(response);
+            
+            return ResponseEntity.badRequest().body(Map.of("error", "Please upload a valid company plicy PDF file"));
         }
 
         try {
             int chunksCount = pdfIngestionService.ingestCompanyPolicyPdf(file, category);
-            response.put("message", "Company policy PDF uploaded and indexed successfully.");
-            response.put("policyFile", file.getOriginalFilename());
-            response.put("category", category);
-            response.put("chunksStored", chunksCount);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(Map.of(
+                    "message", "Company policy PDF uploaded and indexed successfully.",
+                    "policyFile", file.getOriginalFilename(),
+                    "category", category,
+                    "chunksStored", chunksCount
+            ));
         } catch (Exception e) {
-            response.put("error", "Failed to process policy PDF: " + e.getMessage());
-            return ResponseEntity.internalServerError().body(response);
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("error", "Failed to process policy PDF: " + e.getMessage()));
         }
+            
+        
     }
 }

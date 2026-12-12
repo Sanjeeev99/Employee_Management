@@ -1,0 +1,32 @@
+# Compiled Maven build output (Docker builds a fresh JAR inside Stage 1)
+target/
+
+# Environment variables & secrets (NEVER bake API keys into a Docker image)
+.env
+.env.*
+*.pem
+*.key
+
+# Git repository history and metadata
+.git/
+.gitignore
+.gitattributes
+
+# Eclipse & Windows IDE metadata
+.classpath
+.project
+.settings/
+*.iml
+.idea/
+
+# Docker & CI/CD files themselves
+Dockerfile
+docker-compose.yml
+.dockerignore
+Jenkinsfile
+.github/
+
+# Documentation and logs
+README.md
+*.log
+logs/
