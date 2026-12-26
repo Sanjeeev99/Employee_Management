@@ -38,9 +38,20 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+        
+        <dependency>
+    <groupId>org.springframework.ai</groupId>
+    <artifactId>spring-ai-starter-model-google-genai-embedding</artifactId>
+</dependency>
         <dependency>
     <groupId>org.springframework.ai</groupId>
     <artifactId>spring-ai-pdf-document-reader</artifactId>
+</dependency>
+
+
+        <dependency>
+    <groupId>org.springframework.ai</groupId>
+    <artifactId>spring-ai-starter-mcp-client</artifactId>
 </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -58,6 +69,12 @@
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-google-genai</artifactId>
         </dependency>
+        
+       <!-- advance RAG dependency-->
+        <dependency>
+    <groupId>org.springframework.ai</groupId>
+    <artifactId>spring-ai-rag</artifactId>
+</dependency>
 
         <!-- 3. PostgreSQL + pgvector VectorStore -->
         <dependency>

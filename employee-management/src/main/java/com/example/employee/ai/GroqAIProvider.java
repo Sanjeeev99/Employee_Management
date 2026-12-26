@@ -1,5 +1,6 @@
 package com.example.employee.ai;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.task.TaskExecutor;
 
 import com.example.employee.dto.EmployeeAIResponse;
 import com.example.employee.entity.Employee;
@@ -19,11 +20,22 @@ import org.springframework.web.client.RestTemplate;
 // Spring-AI implementation
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
+import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
-
+import org.springframework.ai.document.Document;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.rag.Query;
+import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
+import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
+import org.springframework.ai.rag.preretrieval.query.expansion.MultiQueryExpander;
+import org.springframework.ai.rag.preretrieval.query.transformation.CompressionQueryTransformer;
+import org.springframework.ai.rag.preretrieval.query.transformation.RewriteQueryTransformer;
+import org.springframework.ai.rag.retrieval.join.ConcatenationDocumentJoiner;
+import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
+import org.springframework.ai.vectorstore.VectorStore;
 
 import java.util.*;
 
@@ -34,13 +46,67 @@ public class GroqAIProvider implements AIProvider{
 	private final EmployeeTools employeeTools;
 	private final GuardrailService guardrailService;
 	
-	public GroqAIProvider(ChatClient.Builder chatClientBuilder,JdbcChatMemoryRepository chatMemoryRepository, EmployeeTools employeeTools, GuardrailService guardrailService) {
-		
+	public GroqAIProvider(OpenAiChatModel openAiChatModel,
+			JdbcChatMemoryRepository chatMemoryRepository, 
+		VectorStore vectorStore,
+		TaskExecutor applicationTaskExecutor,
+		EmployeeTools employeeTools,
+			GuardrailService guardrailService) {
+		//1. shared MySQL Chat Memory
 		ChatMemory chatMemory = MessageWindowChatMemory.builder()
-.chatMemoryRepository(new InMemoryChatMemoryRepository()).maxMessages(20).build();		
-		this.chatClient= chatClientBuilder.defaultSystem("you are an employee management and companny policy assisntant. use provided employee tools for " )
-		.defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-		.build();
+.chatMemoryRepository(new InMemoryChatMemoryRepository()).maxMessages(20).build();	
+		
+		MessageChatMemoryAdvisor memoryAdvisor = MessageChatMemoryAdvisor.builder(chatMemory).order(0).build();
+
+		//		this.chatClient= chatClientBuilder.defaultSystem("you are an employee management and companny policy assisntant. use provided employee tools for " )
+//		.defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+//		.build();
+		
+		//2.Modular RAG Advisor uisng openaichatmodel for rewriting/expansion
+		
+		var modularRagAdvisor = RetrievalAugmentationAdvisor.builder()
+				.queryTransformers(
+						CompressionQueryTransformer.builder()
+						.chatClientBuilder(ChatClient.builder(openAiChatModel))
+						.build(), 
+						RewriteQueryTransformer.builder()
+						.chatClientBuilder(ChatClient.builder(openAiChatModel))
+						.targetSearchSystem("company HR and employee policy")
+						.build())
+				.queryExpander(MultiQueryExpander.builder()
+						.chatClientBuilder(ChatClient.builder(openAiChatModel))
+						.numberOfQueries(2)
+						.includeOriginal(true)
+						.build())
+				.documentRetriever(VectorStoreDocumentRetriever.builder()
+						.vectorStore(vectorStore)
+						.topK(4)
+						.similarityThreshold(0.55)
+						.build())
+				.documentJoiner(new ConcatenationDocumentJoiner())
+				
+				.documentPostProcessors((Query query, List<Document> docs) -> 
+				   docs.stream()
+				   .sorted(Comparator.comparing(
+                           (Document d) -> d.getScore() != null ? d.getScore() : 0.0)
+                           .reversed())
+                   .limit(4)
+                   .toList())
+   .queryAugmenter(ContextualQueryAugmenter.builder()
+           .allowEmptyContext(true)
+           .build())
+   .taskExecutor(applicationTaskExecutor)
+   .order(1)
+	.build();
+		
+		// 3. Build Groq ChatClient locally inside GroqAIProvider
+        this.chatClient = ChatClient.builder(openAiChatModel)
+                .defaultSystem("""
+                        You are an Employee Management and Company Policy Assistant.
+                        Use the provided policy context for company rules and employee tools for database records.
+                        """)
+                .defaultAdvisors(memoryAdvisor, modularRagAdvisor, new SimpleLoggerAdvisor())
+                .build();
 		
 		this.employeeTools=employeeTools;
 		this.guardrailService=guardrailService;
