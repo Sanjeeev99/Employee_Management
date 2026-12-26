@@ -17,14 +17,14 @@ import java.util.Map;
 public class RagService{
 	private final ChatClient ragChatClient;
 	
-	public RagService(@Qualifier("groqChatClient") ChatClient groqChatClient, VectorStore vectorStore) {
+	public RagService(ChatClient.Builder builder, VectorStore vectorStore) {
 		QuestionAnswerAdvisor qaAdvisor = QuestionAnswerAdvisor.builder(vectorStore).searchRequest(SearchRequest.builder()
 				.topK(4)
 				.similarityThreshold(0.5)
 				.build())
 				.build();
 	
-	this.ragChatClient = groqChatClient.mutate()
+	this.ragChatClient = builder
     .defaultSystem("Answer company policy questions strictly using the retrieved context.\r\n"
     		+ "                        If the answer is not present in the context, state that the policy was not found.")
     .defaultAdvisors(qaAdvisor).build();
